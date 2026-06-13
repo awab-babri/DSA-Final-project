@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Poker Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #e8c84a;
+    --gold-dim: #a8882a;
+    --felt: #0d5c2e;
+    --felt-dark: #083d1d;
+    --felt-light: #14783c;
+    --bg: #0a0a0a;
+    --text: #f0ead8;
+    --red: #e03030;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px 20px 60px;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 50% 0%, rgba(14,92,46,0.18) 0%, transparent 70%),
+      repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(255,255,255,0.015) 40px, rgba(255,255,255,0.015) 41px),
+      repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(255,255,255,0.015) 40px, rgba(255,255,255,0.015) 41px);
+  }
+
+  header { text-align: center; margin-bottom: 36px; }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(32px, 6vw, 56px);
+    font-weight: 900;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+    text-shadow: 0 0 40px rgba(232,200,74,0.3);
+    line-height: 1;
+  }
+
+  header p {
+    font-size: 12px;
+    color: var(--gold-dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 8px;
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 32px;
+    justify-content: center;
+  }
+
+  #nextBtn {
+    padding: 12px 28px;
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    border: none;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #e8c84a, #c8a030);
+    color: #0a0a0a;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+    box-shadow: 0 4px 20px rgba(232,200,74,0.25);
+  }
+  #nextBtn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(232,200,74,0.4); }
+  #nextBtn:active:not(:disabled) { transform: translateY(0); }
+  #nextBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .step-indicator { display: flex; gap: 6px; margin-bottom: 28px; }
+  .step-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.15);
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .step-dot.active { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px rgba(232,200,74,0.5); }
+  .step-dot.done   { background: var(--gold-dim); border-color: var(--gold-dim); }
+
+  .poker-table {
+    width: 100%;
+    max-width: 860px;
+    background: radial-gradient(ellipse 100% 90% at 50% 50%, var(--felt-light), var(--felt), var(--felt-dark));
+    border-radius: 180px / 110px;
+    padding: 40px 50px;
+    border: 8px solid #3a2800;
+    box-shadow: 0 0 0 3px #7a5200, 0 20px 80px rgba(0,0,0,0.7), inset 0 2px 8px rgba(255,255,255,0.08);
+    margin-bottom: 36px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.4);
+    text-align: center;
+    margin-bottom: 12px;
+  }
+
+  .community-area { margin-bottom: 30px; }
+
+  .community-cards {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    min-height: 110px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .players-grid {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .player-box {
+    background: rgba(0,0,0,0.45);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 14px 16px;
+    min-width: 140px;
+    text-align: center;
+    transition: border-color 0.4s, box-shadow 0.4s;
+    backdrop-filter: blur(4px);
+  }
+  .player-box.leader { border-color: var(--gold); box-shadow: 0 0 20px rgba(232,200,74,0.25); }
+
+  .player-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gold);
+    margin-bottom: 10px;
+    letter-spacing: 0.05em;
+  }
+
+  .player-cards { display: flex; justify-content: center; gap: 6px; margin-bottom: 10px; }
+
+  .card-img {
+    width: 60px; height: 86px;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    background: #fff;
+    object-fit: cover;
+    transition: transform 0.3s;
+  }
+  .card-img:hover { transform: translateY(-4px) rotate(-2deg); }
+
+  .card-placeholder {
+    width: 60px; height: 86px;
+    border-radius: 6px;
+    background: repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 4px, rgba(255,255,255,0.02) 4px, rgba(255,255,255,0.02) 8px);
+    border: 1px dashed rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; color: rgba(255,255,255,0.2);
+  }
+
+  .prob-label { font-size: 12px; color: rgba(255,255,255,0.5); margin-bottom: 4px; }
+  .win-bar-track { height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+  .win-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); transition: width 0.8s cubic-bezier(0.16,1,0.3,1); width: 0%; }
+  .win-pct { font-size: 14px; font-weight: 500; color: var(--gold); }
+
+  #status { font-size: 13px; color: rgba(255,255,255,0.4); margin-bottom: 20px; min-height: 20px; letter-spacing: 0.05em; }
+  #status.error { color: var(--red); }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: rgba(255,255,255,0.2); font-size: 13px; line-height: 1.8; }
+  .empty-state .icon { font-size: 36px; display: block; margin-bottom: 12px; }
+
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(232,200,74,0.2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>♠ Poker Predictor ♥</h1>
+  <p>Monte Carlo Win Probability</p>
+</header>
+
+<div class="controls">
+  <button id="nextBtn" disabled>Next Step →</button>
+</div>
+
+<div class="step-indicator" id="stepIndicator"></div>
+<div id="status"><span class="spinner"></span>Loading Poker.JSON…</div>
+
+<div class="poker-table">
+  <div class="community-area">
+    <div class="section-label">Community Cards</div>
+    <div id="community" class="community-cards">
+      <div class="empty-state"><span class="icon">♣</span>Awaiting deal…</div>
+    </div>
+  </div>
+  <div class="players-area">
+    <div class="section-label" style="margin-top:24px;">Players</div>
+    <div id="players" class="players-grid">
+      <div class="empty-state"><span class="icon">♦</span>No players yet</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Card code conversion ──────────────────────────────────────────────────
+  // C++ writes: rank 2–14, suits H/D/C/S  →  e.g. "10H", "14S", "AS"
+  // deckofcardsapi needs: 2-9, 0=ten, J, Q, K, A  →  e.g. "0H", "AS"
+  function toApiCode(c) {
+    c = c.replace(/"/g, '').trim();
+    const suit = c[c.length - 1];
+    const rank = c.slice(0, -1);
+    const r = rank === '14' || rank === 'A'  ? 'A'
+             : rank === '13' || rank === 'K'  ? 'K'
+             : rank === '12' || rank === 'Q'  ? 'Q'
+             : rank === '11' || rank === 'J'  ? 'J'
+             : rank === '10'                  ? '0'
+             : rank;
+    return r + suit;
+  }
+
+  function cardUrl(c) {
+    return `https://deckofcardsapi.com/static/img/${toApiCode(c)}.png`;
+  }
+
+  // ── State ─────────────────────────────────────────────────────────────────
+  let data = [], step = 0;
+
+  // ── Auto-load ─────────────────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    fetch('Poker.JSON')
+      .then(r => {
+        if (!r.ok) throw new Error(
+          `Could not load Poker.JSON (HTTP ${r.status}).\n` +
+          `Make sure both files are in the same folder and open a local server:\n` +
+          `  python -m http.server 8000`
+        );
+        return r.json();
+      })
+      .then(json => {
+        if (!Array.isArray(json) || !json.length) throw new Error('Poker.JSON must be a non-empty array.');
+        data = json;
+        buildDots();
+        document.getElementById('nextBtn').disabled = false;
+        setStatus(`Game loaded — ${data.length} steps. Click "Next Step" to begin.`);
+      })
+      .catch(err => setStatus('⚠ ' + err.message, true));
+  });
+
+  // ── Dots ──────────────────────────────────────────────────────────────────
+  function buildDots() {
+    const el = document.getElementById('stepIndicator');
+    el.innerHTML = '';
+    data.forEach((_, i) => {
+      const d = document.createElement('div');
+      d.className = 'step-dot';
+      d.id = `dot-${i}`;
+      el.appendChild(d);
+    });
+  }
+
+  function updateDots() {
+    data.forEach((_, i) => {
+      const d = document.getElementById(`dot-${i}`);
+      if (!d) return;
+      d.className = 'step-dot' + (i < step-1 ? ' done' : i === step-1 ? ' active' : '');
+    });
+  }
+
+  // ── Next step ─────────────────────────────────────────────────────────────
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    if (step >= data.length) return;
+    const d = data[step];
+    renderCommunity(d.community || []);
+    renderPlayers(d.players || [], d.probs || []);
+    step++;
+    updateDots();
+
+    const names = ['Flop', 'Turn', 'River'];
+    setStatus((names[step-1] || `Step ${step}`) + ` — ${d.community.length} community card(s).`);
+
+    if (step >= data.length) {
+      document.getElementById('nextBtn').disabled = true;
+      setStatus('River complete — game over.');
+    }
+  });
+
+  // ── Render community ──────────────────────────────────────────────────────
+  function renderCommunity(cards) {
+    const el = document.getElementById('community');
+    el.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+      if (i < cards.length) {
+        const img = document.createElement('img');
+        img.className = 'card-img';
+        img.src = cardUrl(cards[i]);
+        img.alt = cards[i];
+        el.appendChild(img);
+      } else {
+        const ph = document.createElement('div');
+        ph.className = 'card-placeholder';
+        ph.textContent = '?';
+        el.appendChild(ph);
+      }
+    }
+  }
+
+  // ── Render players ────────────────────────────────────────────────────────
+  function renderPlayers(players, probs) {
+    const el = document.getElementById('players');
+    el.innerHTML = '';
+
+    const leadIdx = probs.reduce((best, p, i) => p > (probs[best] ?? -1) ? i : best, 0);
+
+    players.forEach((hand, i) => {
+      const pct = probs[i] ?? 0;
+
+      const box = document.createElement('div');
+      box.className = 'player-box' + (i === leadIdx ? ' leader' : '');
+
+      box.innerHTML = `
+        <div class="player-name">${i === leadIdx ? '♛ ' : ''}Player ${i + 1}</div>
+        <div class="player-cards"></div>
+        <div class="prob-label">Win chance</div>
+        <div class="win-bar-track"><div class="win-bar-fill"></div></div>
+        <div class="win-pct">${pct.toFixed(1)}%</div>
+      `;
+
+      hand.forEach(c => {
+        const img = document.createElement('img');
+        img.className = 'card-img';
+        img.src = cardUrl(c);
+        img.alt = c;
+        box.querySelector('.player-cards').appendChild(img);
+      });
+
+      el.appendChild(box);
+
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        box.querySelector('.win-bar-fill').style.width = Math.min(pct, 100) + '%';
+      }));
+    });
+  }
+
+  function setStatus(msg, isError = false) {
+    const el = document.getElementById('status');
+    el.innerHTML = msg;
+    el.className = isError ? 'error' : '';
+  }
+</script>
+</body>
+</html>
